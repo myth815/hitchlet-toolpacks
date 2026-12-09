@@ -7,6 +7,7 @@ test "$("$cli" version)" = "$TOOL_VERSION"
 "$cli" --help | grep -q 'hitchlet <command>'
 "$cli" tool --help | grep -q 'hitchlet tool <command>'
 "$cli" help tool mount | grep -Fq 'hitchlet tool mount <tool[@version]>'
+"$cli" help tool env | grep -Fq 'hitchlet tool env <tool[@version]> --json'
 test "$("$cli" init -- /bin/sh -c 'printf "%s" "$1"' probe ready)" = ready
 work=$(mktemp -d)
 trap 'rm -r "$work"' EXIT

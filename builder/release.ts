@@ -7,6 +7,7 @@ import {
   exec,
   json,
   validateReceipt,
+  releaseVersion,
   type Declaration,
   type Receipt,
 } from "./common.ts";
@@ -94,7 +95,7 @@ export async function publish(
   );
   const suffix = await verifyArtifactLayout(output, proof, metadata);
   const type = types[proof.kind];
-  const tag = `${metadata.version}-${suffix}-${metadata.architecture}`;
+  const tag = `${releaseVersion(metadata)}-${suffix}-${metadata.architecture}`;
   const reference = `${origin.host}/${repository}:${tag}`;
   const user = process.env.REGISTRY_USER;
   const passwordFile = process.env.REGISTRY_PASSWORD_FILE;

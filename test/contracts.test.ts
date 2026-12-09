@@ -4,7 +4,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import {
+  declaration,
   layer,
+  releaseVersion,
   staged,
   validateReceipt,
   type Receipt,
@@ -12,6 +14,23 @@ import {
 } from "../builder/common.ts";
 import { publish } from "../builder/release.ts";
 import { templateFiles, verifyHost, type VmRecipe } from "../builder/vm.ts";
+
+test("artifact revision keeps the upstream tool version and produces a new tag version", () => {
+  const metadata = declaration({ name: "Python", version: "3.14.11", revision: 1, architecture: "arm64" });
+  assert.equal(metadata.version, "3.14.11");
+  assert.equal(releaseVersion(metadata), "3.14.11-r1");
+});
+
+test("rejects activation declarations outside the shared contract", () => {
+  const command = { path: "bin/python3", probe: ["--version"] };
+  const commands = Object.fromEntries(Array.from({length: 33}, (_, i) => [`python${i}`, command]));
+  assert.throws(() => declaration({
+    name: "Python",
+    version: "3.14.11",
+    architecture: "arm64",
+    activation: { schemaVersion: 1, defaultCommand: "python0", commands },
+  }), /commands/u);
+});
 
 async function fixture(
   fn: (directory: string) => Promise<void>,

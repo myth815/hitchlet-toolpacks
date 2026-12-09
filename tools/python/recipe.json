@@ -1,7 +1,17 @@
 {
   "name": "Python",
   "version": "3.14.11",
+  "revision": 1,
   "description": "Alpine Python and its standard library, with private native dependencies.",
   "maxMiB": 30,
-  "buildPackages": ["python3=3.14.11-r0", "pax-utils"]
+  "buildPackages": ["python3=3.14.11-r0", "pax-utils"],
+  "activation": {
+    "schemaVersion": 1,
+    "defaultCommand": "python",
+    "commands": {
+      "python": { "path": "bin/python3", "probe": ["--version"] },
+      "python3": { "path": "bin/python3", "probe": ["--version"] }
+    },
+    "environment": { "PYTHONHOME": "." }
+  }
 }

@@ -16,6 +16,7 @@ import { Readable, Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import type { ReadableStream as WebStream } from "node:stream/web";
 import { fileURLToPath } from "node:url";
+import { ToolPackActivationSchema, type ToolPackActivation } from "./tool-pack-activation.ts";
 
 export const project = fileURLToPath(new URL("../", import.meta.url));
 export type Arch = "arm64" | "amd64";
@@ -24,6 +25,9 @@ export type Declaration = {
   version: string;
   architecture: Arch;
   description?: string;
+  os?: "linux";
+  activation?: ToolPackActivation;
+  revision?: number;
 };
 export type Layer = {
   path: string;
@@ -113,6 +117,8 @@ export function declaration(value: Declaration): Declaration {
     typeof value.version !== "string" ||
     !/^[a-z0-9][a-z0-9._-]{0,95}$/iu.test(value.version) ||
     (value.architecture !== "arm64" && value.architecture !== "amd64") ||
+    (value.revision !== undefined &&
+      (!Number.isInteger(value.revision) || value.revision < 1 || value.revision > 999999)) ||
     (value.description !== undefined &&
       (typeof value.description !== "string" ||
         value.description.length > 1600))
@@ -128,7 +134,14 @@ export function declaration(value: Declaration): Declaration {
     ...(value.description !== undefined
       ? { description: value.description }
       : {}),
+    ...(value.os === undefined ? {} : { os: value.os }),
+    ...(value.activation === undefined ? {} : { activation: ToolPackActivationSchema.parse(value.activation) }),
+    ...(value.revision === undefined ? {} : { revision: value.revision }),
   };
+}
+
+export function releaseVersion(metadata: Pick<Declaration, "version" | "revision">): string {
+  return metadata.revision === undefined ? metadata.version : `${metadata.version}-r${metadata.revision}`;
 }
 
 export async function validateReceipt(output: string): Promise<Receipt> {

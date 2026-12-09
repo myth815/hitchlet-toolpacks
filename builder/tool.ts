@@ -1,5 +1,13 @@
 import { createHash } from "node:crypto";
-import { mkdir, readFile, readdir, stat } from "node:fs/promises";
+import { constants } from "node:fs";
+import {
+  access,
+  mkdir,
+  readFile,
+  readdir,
+  realpath,
+  stat,
+} from "node:fs/promises";
 import { join } from "node:path";
 import {
   bind,
@@ -12,6 +20,7 @@ import {
   phase,
   present,
   project,
+  releaseVersion,
   staged,
   validateReceipt,
   writeJson,
@@ -19,6 +28,7 @@ import {
   type Declaration,
   type Receipt,
 } from "./common.ts";
+import type { ToolPackActivation } from "./tool-pack-activation.ts";
 
 type AlpineLock = { images: Record<Arch, string>; e2fsprogsApk: string };
 type Source = { url: string; integrity: string };
@@ -29,6 +39,25 @@ type Recipe = Omit<Declaration, "architecture"> & {
   build?: Record<Arch, Record<string, string>>;
   maxMiB: number;
 };
+
+async function checkActivation(
+  stage: string,
+  activation: ToolPackActivation,
+): Promise<void> {
+  const root = await realpath(stage);
+  const requireTarget = async (path: string, mode?: number) => {
+    const target = await realpath(join(root, path));
+    if (target !== root && !target.startsWith(root + "/"))
+      throw new Error("Activation target escapes the built tool");
+    await access(target, mode);
+  };
+  for (const command of Object.values(activation.commands)) {
+    await requireTarget(command.path, constants.X_OK);
+  }
+  for (const path of Object.values(activation.environment ?? {})) {
+    await requireTarget(path);
+  }
+}
 
 export async function fingerprint(
   root: string,
@@ -138,11 +167,13 @@ export async function buildTool(id: string, arch: Arch): Promise<string> {
   const relative = `tools/${id}`;
   const recipeDir = join(project, relative);
   const recipe = await json<Recipe>(join(recipeDir, "recipe.json"));
-  const metadata = declaration({ ...recipe, architecture: arch });
+  const metadata = declaration({ ...recipe, architecture: arch, os: "linux" });
   if (!Number.isSafeInteger(recipe.maxMiB) || recipe.maxMiB < 1)
     throw new Error("Set a size limit in MiB");
   const files = [
     "builder/common.ts",
+    "builder/tool-pack-activation.ts",
+    "package-lock.json",
     "builder/tool.ts",
     "builder/Alpine.Dockerfile",
     "builder/alpine.lock.json",
@@ -157,7 +188,7 @@ export async function buildTool(id: string, arch: Arch): Promise<string> {
     "dist",
     "tools",
     id,
-    metadata.version,
+    releaseVersion(metadata),
     arch,
   );
   if (await present(destination)) {
@@ -245,6 +276,7 @@ export async function buildTool(id: string, arch: Arch): Promise<string> {
       "sh",
       "/run-toolpack.sh",
     ]);
+    if (metadata.activation) await checkActivation(stage, metadata.activation);
     const smoke = [
       ...sandbox,
       "--user",

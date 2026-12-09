@@ -7,6 +7,7 @@ One repository for two ways to create OCI artifacts. Tool recipes build compact 
 Requires Node 24 and a local Docker daemon. On macOS use Colima, with `COLIMA_PROFILE` set if using a named profile. On Linux the mount test needs root or non-interactive sudo on the Docker host. The test process in the container runs unprivileged with its root and tool directories read-only.
 
 ```sh
+npm ci
 npm test
 node build.ts tool node arm64
 node build.ts tool npm arm64
@@ -58,6 +59,10 @@ REGISTRY_USER=publisher REGISTRY_PASSWORD_FILE=/path/to/token \
 ```
 
 Publication verifies that the receipt covers the entire ext4 or native VM bundle. It detects an existing tag with different content and reads back the final manifest by digest. The printed URL identifies the OCI manifest. A Hitchlet Runtime configured to mount a local disk uses the SHA-256 of the `toolpack.ext4` layer. GitHub Actions can invoke these commands on a suitable runner. The Git repository holds recipes and builders. Release files go to the supplied OCI Registry.
+
+Tool recipes can declare `activation`. The builder checks the declared targets against the staged tool and includes the declaration in the verified `manifest.json` layer. Schema version 1 defines `defaultCommand`, a `commands` map with `path` and `probe` for each alias, and an optional `environment` map of variable names to package-relative paths. Use `.` for the tool root. Hitchlet uses the pinned OCI manifest and disk digests for the lease. The [Python recipe](tools/python/recipe.json) exposes `python`, `python3`, and `PYTHONHOME`.
+
+Set `revision` when packaging changes independently of the upstream version. Python revision 1 produces `dist/tools/python/3.14.11-r1` and tags such as `3.14.11-r1-linux-arm64`, while consumers use `python@3.14.11`. The activation validator is generated from the Hitchlet contracts using `node scripts/export-tool-pack-activation.mjs /path/to/hitchlet-toolpacks/builder/tool-pack-activation.ts` in the Hitchlet checkout.
 
 ## Validation
 

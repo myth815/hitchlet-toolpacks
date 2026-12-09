@@ -21,9 +21,10 @@ type toolRequest struct {
 }
 
 type receipt struct {
-	MountPath string `json:"mountPath"`
-	Command   string `json:"command"`
-	Error     string `json:"error"`
+	MountPath   string            `json:"mountPath"`
+	Command     string            `json:"command"`
+	Error       string            `json:"error"`
+	Environment map[string]string `json:"environment"`
 }
 
 type runtimeRetryableError struct{ error }
