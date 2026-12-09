@@ -1,0 +1,13 @@
+{
+  "name": "npm",
+  "version": "11.12.1",
+  "description": "The npm, npx and node-gyp CLI files for Node 24.",
+  "maxMiB": 15,
+  "testPackages": ["nodejs=24.22.3-r0"],
+  "archives": {
+    "npm.tgz": {
+      "url": "https://registry.npmjs.org/npm/-/npm-11.12.1.tgz",
+      "integrity": "sha512-zcoUuF1kezGSAo0CqtvoLXX3mkRqzuqYdL6Y5tdo8g69NVV3CkjQ6ZBhBgB4d7vGkPcV6TcvLi3GRKPDFX+xTA=="
+    }
+  }
+}

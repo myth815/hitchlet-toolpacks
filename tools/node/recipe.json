@@ -1,0 +1,7 @@
+{
+  "name": "node",
+  "version": "24.22.3",
+  "description": "Node.js 24 for Alpine, with shared libraries and the default English ICU data.",
+  "maxMiB": 76,
+  "buildPackages": ["nodejs=24.22.3-r0", "icu-data-en=78.1-r0", "pax-utils"]
+}

@@ -1,0 +1,7 @@
+{
+  "name": "git",
+  "version": "2.54.1",
+  "description": "Git with local repository tools, templates and HTTP(S) transport. SSH uses an SSH client on PATH.",
+  "maxMiB": 18,
+  "buildPackages": ["git=2.54.1-r0", "git-init-template=2.54.1-r0", "pax-utils"]
+}

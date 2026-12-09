@@ -1,0 +1,7 @@
+{
+  "name": "ripgrep",
+  "version": "15.1.0",
+  "description": "Standalone ripgrep with the PCRE2 search engine.",
+  "maxMiB": 5,
+  "buildPackages": ["ripgrep=15.1.0-r0", "pax-utils"]
+}

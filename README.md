@@ -8,24 +8,31 @@ Requires Node 24 and a local Docker daemon. On macOS use Colima, with `COLIMA_PR
 
 ```sh
 npm test
-node build.ts tool pnpm arm64
-node build.ts tool python arm64
-node build.ts tool chromium arm64
-node build.ts tool code-server arm64
+node build.ts tool node arm64
+node build.ts tool npm arm64
+node build.ts tool ripgrep amd64
 ```
 
-Each recipe supplies archives with SHA-512 integrity, its Alpine build and test dependencies, a payload script and a smoke test. The builder runs the same test on the staged tree and then on the actual ext4 mounted read-only. The ext4 has no journal and is resized after construction. The size budget applies to the final disk, including filesystem metadata. Runtime files stay separate from compilers, package caches and build dependencies.
+Each recipe declares its payload, test, size limit and inputs. External archives use SHA-512 integrity. The builder runs the same test on the staged tree and then on the actual ext4 mounted read-only. The ext4 has no journal and is resized after construction. The size budget applies to the final disk, including filesystem metadata. Runtime files stay separate from compilers, package caches and build dependencies.
 
-| Tool        | Included                                                                  | Consumer requirements             |
-| ----------- | ------------------------------------------------------------------------- | --------------------------------- | ---------- |
-| pnpm        | pnpm CLI and Linux payload                                                | Alpine and Node 24 on PATH        |
-| Python      | Interpreter, zipped standard library, native modules and shared libraries | Alpine                            |
-| Chromium    | Headless browser, Playwright and one CJK font weight                      | Alpine and Node 24 for Playwright | 436.97 MiB |
-| code-server | IDE and private Node 22, plus required shared libraries                   | Alpine                            |
+| Tool           | Included                                                                  | Consumer requirements                              | ARM64 disk |
+| -------------- | ------------------------------------------------------------------------- | -------------------------------------------------- | ---------- |
+| Bash           | Bash shell and runtime libraries                                          | Alpine                                             | 1.59 MiB   |
+| ripgrep        | `rg` and the PCRE2 search engine                                          | Alpine                                             | 3.92 MiB   |
+| OpenSSH client | `ssh`, `scp`, `sftp`, key utilities and the agent                         | Alpine with a named user for the calling UID       | 7.38 MiB   |
+| npm            | `npm`, `npx` and `node-gyp` CLI files                                     | Alpine and Node 24 on PATH                         | 14.27 MiB  |
+| Git            | Git, templates and HTTP(S) transport helpers                              | Alpine, plus an SSH client on PATH for SSH remotes | 16.59 MiB  |
+| pnpm           | pnpm CLI and Linux payload                                                | Alpine and Node 24 on PATH                         | 18.96 MiB  |
+| Python         | Interpreter, zipped standard library, native modules and shared libraries | Alpine                                             | 22.75 MiB  |
+| Node.js        | Node 24, its runtime libraries and English ICU data                       | Alpine                                             | 66.54 MiB  |
+| code-server    | IDE, private Node 22 and shared libraries                                 | Alpine                                             | 278.31 MiB |
+| Chromium       | Headless browser, Playwright and one CJK font weight                      | Alpine and Node 24 for Playwright                  | 436.97 MiB |
+
+Mount a pack read-only and add its `bin` directory to PATH. npm and pnpm can use an installed Node 24 or the separately mounted Node pack. Compiling npm native addons also needs Python and a compiler toolchain.
+
+The TurboCli Worker currently starts Node and sets up its Git remote through `/usr/bin/git` during bootstrap. It uses `/bin/bash` for the workspace login shell. Preserve those paths and provide system CA certificates and the appropriate startup helpers when assembling a Worker base. The Alpine entrypoint uses `tini` and `su-exec`. The Debian entrypoint uses `setpriv` from util-linux.
 
 The Chromium smoke runs without the browser's setuid sandbox inside a container with no network, no extra capabilities and an unprivileged UID. Consumers select the browser sandbox policy for their environment. Writable configuration, caches and project files are outside the mount. code-server passes its private Node directly to the IDE and leaves the caller's Node on PATH.
-
-The measured sizes are from native ARM64 builds that passed both smoke runs. The recipes also accept `amd64`. Verify a release on its target architecture.
 
 ## VM templates
 
@@ -48,8 +55,8 @@ REGISTRY_USER=publisher REGISTRY_PASSWORD_FILE=/path/to/token \
 
 Publication verifies the output against the receipt, detects an existing tag with different content and reads back the final manifest by digest. GitHub Actions can invoke these commands on a suitable runner. The Git repository holds recipes and builders. Release files go to the supplied OCI Registry.
 
-## Initial validation
+## Validation
 
-All four ARM64 packs passed clean-container execution and a second run from their finished read-only ext4. Chromium also reported Noto Sans CJK as the font rendering a Chinese sample. The four tool releases were listed by Hitchlet from a local Registry. The AMD64 pnpm check failed in local QEMU during Node/libuv execution, before a disk could be released.
+All ten ARM64 packs passed clean-container execution and a second run from their finished read-only ext4. Bash, ripgrep, OpenSSH, npm, Git and Node also passed both tests under AMD64 emulation. On both architectures, npm packed and installed a fixture with network access disabled using a separately mounted Node disk. Chromium reported Noto Sans CJK as the font rendering a Chinese sample. The initial AMD64 pnpm check failed in local QEMU during Node/libuv execution.
 
 The Tart path booted a separate Ubuntu ARM64 copy, verified guest work and SSH reachability, and removed the verification instance. The Hyper-V path passed export-structure and PowerShell syntax checks. Native Hyper-V import and boot await a Windows host. Multi-file VM publication was verified with a transport fixture against a disposable Registry.

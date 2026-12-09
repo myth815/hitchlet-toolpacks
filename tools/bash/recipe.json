@@ -1,0 +1,7 @@
+{
+  "name": "bash",
+  "version": "5.3.9",
+  "description": "Bash shell and its Alpine runtime libraries.",
+  "maxMiB": 3,
+  "buildPackages": ["bash=5.3.9-r1", "pax-utils"]
+}

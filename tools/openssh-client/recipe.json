@@ -1,0 +1,16 @@
+{
+  "name": "openssh-client",
+  "version": "10.3p1",
+  "description": "OpenSSH command-line clients, file transfer and key utilities.",
+  "maxMiB": 12,
+  "buildPackages": [
+    "openssh-client-default=10.3_p1-r2",
+    "openssh-client-common=10.3_p1-r2",
+    "openssh-keygen=10.3_p1-r2",
+    "pax-utils"
+  ],
+  "testPackages": [
+    "nss_wrapper=1.1.12-r1",
+    "openssh-sftp-server=10.3_p1-r2"
+  ]
+}
