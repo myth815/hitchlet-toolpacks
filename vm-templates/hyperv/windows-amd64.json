@@ -1,0 +1,9 @@
+{
+  "name": "Windows Hyper-V",
+  "version": "1.0.0",
+  "architecture": "amd64",
+  "description": "Windows AMD64 exported as a complete Hyper-V template.",
+  "provider": "hyperv",
+  "guest": "windows",
+  "config": "Virtual Machines/template.vmcx"
+}

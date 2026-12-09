@@ -1,0 +1,9 @@
+{
+  "name": "Ubuntu Tart",
+  "version": "24.04-r1",
+  "architecture": "arm64",
+  "description": "Ubuntu ARM64 exported as a complete Tart template.",
+  "provider": "tart",
+  "guest": "ubuntu",
+  "config": "config.json"
+}

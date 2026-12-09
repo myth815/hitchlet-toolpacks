@@ -1,0 +1,9 @@
+{
+  "version": "3.24.4",
+  "images": {
+    "arm64": "docker.io/library/alpine@sha256:1829893486be257df5049ab3b7fc95afbd0fc09d89803cbc580bda1ba5386b29",
+    "amd64": "docker.io/library/alpine@sha256:0f49f331d9212aff11b932863be4eb01cdf962969aa86dab7d1ee21ac6f5f52b"
+  },
+  "nodeApk": "24.22.3-r0",
+  "e2fsprogsApk": "1.47.4-r0"
+}

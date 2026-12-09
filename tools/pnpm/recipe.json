@@ -1,0 +1,13 @@
+{
+  "name": "pnpm",
+  "version": "11.25.0",
+  "description": "pnpm for the Node 24 Worker. The package shares the Worker's Node.",
+  "maxMiB": 20,
+  "testPackages": ["nodejs=24.22.3-r0"],
+  "archives": {
+    "pnpm.tgz": {
+      "url": "https://registry.npmjs.org/pnpm/-/pnpm-11.25.0.tgz",
+      "integrity": "sha512-XN6SW08HX3Jetx+64YpC/+eEUkeJ8ZthxzHLhyHsKKruFg4BqNWvT+2ypCzb8wDv4j2zVrDUoXtNY+EfirfJVg=="
+    }
+  }
+}

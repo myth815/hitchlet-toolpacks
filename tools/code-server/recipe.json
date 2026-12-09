@@ -1,0 +1,18 @@
+{
+  "name": "code-server",
+  "version": "4.104.2",
+  "description": "Alpine VS Code server with a private Node 22 runtime.",
+  "maxMiB": 420,
+  "build": {
+    "arm64": {
+      "NODE_IMAGE": "docker.io/library/node@sha256:286344ef340c151df65af44a8c8cf2996c1783073d49b88fabcf90a56ea82023",
+      "RIPGREP_NAME": "ripgrep-v13.0.0-13-aarch64-unknown-linux-musl.tar.gz",
+      "RIPGREP_HASH": "sha256:0f308620a428f56fe871fcc5d7c668c461dfed3244f717b698f3e9e92aca037a"
+    },
+    "amd64": {
+      "NODE_IMAGE": "docker.io/library/node@sha256:12f54cafa58d0e96554ae05871e29663ff7241836377dc9a7916449b8adb062c",
+      "RIPGREP_NAME": "ripgrep-v13.0.0-13-x86_64-unknown-linux-musl.tar.gz",
+      "RIPGREP_HASH": "sha256:324cd645481db1ceda8621409c9151fc58d182b90cc5c428db80edb21fb26df3"
+    }
+  }
+}

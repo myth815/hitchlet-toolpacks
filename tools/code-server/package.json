@@ -1,0 +1,7 @@
+{
+  "name": "code-server-toolpack-inputs",
+  "private": true,
+  "dependencies": {
+    "code-server": "4.104.2"
+  }
+}
