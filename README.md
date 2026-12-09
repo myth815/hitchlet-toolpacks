@@ -18,7 +18,7 @@ Each recipe declares its payload, test, size limit and inputs. External archives
 
 | Tool           | Included                                                                  | Consumer requirements                                      | ARM64 disk | x86-64 disk |
 | -------------- | ------------------------------------------------------------------------- | ---------------------------------------------------------- | ---------- | ----------- |
-| Hitchlet CLI   | Native workload bootstrap and tool commands                               | A lease-scoped Hitchlet Runtime socket for tool operations | 6.00 MiB   | 6.55 MiB    |
+| Hitchlet CLI   | Native workload bootstrap and tool commands                               | A lease-scoped Hitchlet Runtime socket for tool operations | 6.11 MiB   | 6.68 MiB    |
 | Bash           | Bash shell and runtime libraries                                          | Alpine                                                     | 1.59 MiB   | 1.49 MiB    |
 | ripgrep        | `rg` and the PCRE2 search engine                                          | Alpine                                                     | 3.92 MiB   | 4.16 MiB    |
 | OpenSSH client | `ssh`, `scp`, `sftp`, key utilities and the agent                         | Alpine with a named user for the calling UID               | 7.38 MiB   | 7.80 MiB    |

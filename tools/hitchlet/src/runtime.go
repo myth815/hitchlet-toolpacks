@@ -26,8 +26,37 @@ type receipt struct {
 	Error     string `json:"error"`
 }
 
+type runtimeRetryableError struct{ error }
+
+func (e *runtimeRetryableError) Unwrap() error { return e.error }
+
+const runtimeRequestTimeout = 30 * time.Second
+
+// A new container can reach the allocation socket while the Agent is restoring it.
+// Mount and startup confirmation can replay the same tool until Runtime confirms it.
+func requestStartupTool(action, tool string) (receipt, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), runtimeRequestTimeout)
+	defer cancel()
+	for {
+		result, err := requestToolWithContext(ctx, action, tool)
+		var retryable *runtimeRetryableError
+		if !errors.As(err, &retryable) {
+			return result, err
+		}
+		select {
+		case <-ctx.Done():
+			return result, err
+		case <-time.After(250 * time.Millisecond):
+		}
+	}
+}
+
 // The socket is scoped to the current allocation by Runtime.
 func requestTool(action, tool string) (receipt, error) {
+	return requestToolWithContext(context.Background(), action, tool)
+}
+
+func requestToolWithContext(ctx context.Context, action, tool string) (receipt, error) {
 	var result receipt
 	if runtime.GOOS != "linux" {
 		return result, errors.New("the local Runtime connection is currently available on Linux")
@@ -43,21 +72,33 @@ func requestTool(action, tool string) (receipt, error) {
 		},
 	}
 	defer transport.CloseIdleConnections()
-	client := &http.Client{Transport: transport, Timeout: 30 * time.Second}
+	client := &http.Client{Transport: transport, Timeout: runtimeRequestTimeout}
 	body, err := json.Marshal(toolRequest{Action: action, Tool: tool})
 	if err != nil {
 		return result, err
 	}
-	response, err := client.Post("http://runtime/tool", "application/json", bytes.NewReader(body))
+	request, err := http.NewRequestWithContext(ctx, http.MethodPost, "http://runtime/tool", bytes.NewReader(body))
 	if err != nil {
-		return result, fmt.Errorf("Runtime request unconfirmed; retry with the same tool: %w", err)
+		return result, err
+	}
+	request.Header.Set("Content-Type", "application/json")
+	response, err := client.Do(request)
+	if err != nil {
+		return result, &runtimeRetryableError{fmt.Errorf("Runtime request unconfirmed; retry with the same tool: %w", err)}
 	}
 	defer response.Body.Close()
 	if err := json.NewDecoder(io.LimitReader(response.Body, 65536)).Decode(&result); err != nil {
+		if response.StatusCode == http.StatusOK && (errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF)) {
+			return result, &runtimeRetryableError{fmt.Errorf("Runtime receipt interrupted: %w", err)}
+		}
 		return result, errors.New("invalid Runtime receipt")
 	}
 	if response.StatusCode != http.StatusOK {
 		if result.Error != "" {
+			if response.StatusCode == http.StatusServiceUnavailable &&
+				(result.Error == "tool_operation_unconfirmed" || result.Error == "tool_mount_unconfirmed") {
+				return result, &runtimeRetryableError{errors.New(result.Error)}
+			}
 			return result, errors.New(result.Error)
 		}
 		return result, fmt.Errorf("Runtime request failed (HTTP %d)", response.StatusCode)
