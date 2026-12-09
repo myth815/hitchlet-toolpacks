@@ -53,7 +53,7 @@ REGISTRY_USER=publisher REGISTRY_PASSWORD_FILE=/path/to/token \
   node build.ts publish dist/tools/pnpm/11.25.0/arm64 https://registry.example.com hitchlet-tools/pnpm
 ```
 
-Publication verifies the output against the receipt, detects an existing tag with different content and reads back the final manifest by digest. GitHub Actions can invoke these commands on a suitable runner. The Git repository holds recipes and builders. Release files go to the supplied OCI Registry.
+Publication verifies that the receipt covers the entire ext4 or native VM bundle. It detects an existing tag with different content and reads back the final manifest by digest. The printed URL identifies the OCI manifest. A Hitchlet Runtime configured to mount a local disk uses the SHA-256 of the `toolpack.ext4` layer. GitHub Actions can invoke these commands on a suitable runner. The Git repository holds recipes and builders. Release files go to the supplied OCI Registry.
 
 ## Validation
 

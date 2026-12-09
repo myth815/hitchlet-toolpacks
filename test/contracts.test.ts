@@ -10,6 +10,7 @@ import {
   type Receipt,
   writeJson,
 } from "../builder/common.ts";
+import { publish } from "../builder/release.ts";
 import { templateFiles, verifyHost, type VmRecipe } from "../builder/vm.ts";
 
 async function fixture(
@@ -58,6 +59,25 @@ test("publishing rejects changed disk bytes even if the size is unchanged", () =
     }
   }));
 
+test("publishing a tool pack requires a verified ext4 layer", () =>
+  fixture(async (root) => {
+    await writeJson(join(root, "manifest.json"), {
+      name: "Tool",
+      version: "1",
+      architecture: "arm64",
+    });
+    await writeFile(join(root, "toolpack.ext4"), "disk");
+    await writeJson(join(root, "build-receipt.json"), {
+      kind: "tool-pack",
+      inputs: "fixture",
+      files: [await layer(root, "manifest.json", "application/json")],
+    });
+    await assert.rejects(
+      publish(root, "http://127.0.0.1:1", "review/tool"),
+      /receipt does not cover the complete artifact/u,
+    );
+  }));
+
 const tart: VmRecipe = {
   provider: "tart",
   guest: "ubuntu",
@@ -66,6 +86,40 @@ const tart: VmRecipe = {
   version: "1",
   architecture: "arm64",
 };
+
+test("publishing a VM requires a receipt covering the complete native bundle", () =>
+  fixture(async (root) => {
+    await writeJson(join(root, "manifest.json"), {
+      name: tart.name,
+      version: tart.version,
+      architecture: tart.architecture,
+    });
+    await writeJson(join(root, "template.json"), {
+      formatVersion: 1,
+      provider: tart.provider,
+      guest: tart.guest,
+      architecture: tart.architecture,
+      configureFrom: "bundle/config.json",
+    });
+    await mkdir(join(root, "bundle"));
+    for (const name of ["config.json", "disk.img", "nvram.bin"]) {
+      await writeFile(join(root, "bundle", name), name);
+    }
+    await writeJson(join(root, "build-receipt.json"), {
+      kind: "vm-template",
+      inputs: "fixture",
+      files: [
+        await layer(root, "manifest.json", "application/json"),
+        await layer(root, "template.json", "application/json"),
+        await layer(root, "bundle/config.json", "application/octet-stream"),
+        await layer(root, "bundle/disk.img", "application/octet-stream"),
+      ],
+    });
+    await assert.rejects(
+      publish(root, "http://127.0.0.1:1", "review/vm"),
+      /receipt does not cover the complete artifact/u,
+    );
+  }));
 
 test("Tart requires the complete bundle and rejects a symlink to a host file", () =>
   fixture(async (root) => {

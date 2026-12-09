@@ -8,7 +8,9 @@ import {
   json,
   validateReceipt,
   type Declaration,
+  type Receipt,
 } from "./common.ts";
+import { templateFiles, type Provider } from "./vm.ts";
 
 const orasImage =
   "ghcr.io/oras-project/oras@sha256:6ce045ce069a89934d6666b8b49f9c4c0145201bd6de6dbe2aee267814c55468";
@@ -16,6 +18,59 @@ const types = {
   "tool-pack": "application/vnd.hitchlet.toolpack.v1",
   "vm-template": "application/vnd.hitchlet.vm-template.v1",
 };
+
+async function verifyArtifactLayout(
+  output: string,
+  proof: Receipt,
+  metadata: Declaration,
+): Promise<"linux" | Provider> {
+  const expected = new Map([["manifest.json", "application/json"]]);
+  let target: "linux" | Provider = "linux";
+  if (proof.kind === "tool-pack") {
+    expected.set("toolpack.ext4", "application/vnd.hitchlet.disk.ext4");
+  } else {
+    if (
+      !proof.files.some(
+        (file) =>
+          file.path === "template.json" &&
+          file.mediaType === "application/json",
+      )
+    ) {
+      throw new Error("Build receipt does not cover the complete artifact");
+    }
+    const template = await json<Record<string, unknown>>(
+      join(output, "template.json"),
+    );
+    if (
+      template?.formatVersion !== 1 ||
+      (template.provider !== "tart" && template.provider !== "hyperv") ||
+      template.architecture !== metadata.architecture ||
+      typeof template.guest !== "string" ||
+      !/^[a-z][a-z0-9-]{0,47}$/u.test(template.guest) ||
+      typeof template.configureFrom !== "string" ||
+      !template.configureFrom.startsWith("bundle/")
+    ) {
+      throw new Error("Invalid VM template metadata");
+    }
+    target = template.provider;
+    expected.set("template.json", "application/json");
+    for (const file of await templateFiles(join(output, "bundle"), {
+      ...metadata,
+      provider: template.provider,
+      guest: template.guest,
+      config: template.configureFrom.slice("bundle/".length),
+    })) {
+      expected.set(`bundle/${file}`, "application/octet-stream");
+    }
+  }
+  if (
+    proof.files.length !== expected.size ||
+    proof.files.some((file) => expected.get(file.path) !== file.mediaType)
+  ) {
+    throw new Error("Build receipt does not cover the complete artifact");
+  }
+  return target;
+}
 
 export async function publish(
   output: string,
@@ -37,13 +92,7 @@ export async function publish(
   const metadata = declaration(
     await json<Declaration>(join(output, "manifest.json")),
   );
-  const suffix =
-    proof.kind === "tool-pack"
-      ? "linux"
-      : (await json<{ provider: string }>(join(output, "template.json")))
-          .provider;
-  if (!["linux", "tart", "hyperv"].includes(suffix))
-    throw new Error("Unsupported target");
+  const suffix = await verifyArtifactLayout(output, proof, metadata);
   const type = types[proof.kind];
   const tag = `${metadata.version}-${suffix}-${metadata.architecture}`;
   const reference = `${origin.host}/${repository}:${tag}`;
@@ -73,11 +122,14 @@ export async function publish(
         orasImage,
       ]
     : [];
+  const transport = {
+    cwd: output,
+    ...(secret === undefined ? {} : { input: secret }),
+  };
   const fetchManifest = (ref: string) =>
     spawnSync(program, [...prefix, "manifest", "fetch", ...flags, ref], {
+      ...transport,
       encoding: "utf8",
-      input: secret,
-      cwd: output,
     });
 
   const verifyRemote = (raw: string): void => {
@@ -130,7 +182,7 @@ export async function publish(
         reference,
         ...proof.files.map((file) => `${file.path}:${file.mediaType}`),
       ],
-      { input: secret, cwd: output },
+      transport,
     );
   }
   const result = fetchManifest(reference);
@@ -141,7 +193,7 @@ export async function publish(
     exec(
       program,
       [...prefix, "manifest", "fetch", "--descriptor", ...flags, reference],
-      { capture: true, input: secret, cwd: output },
+      { ...transport, capture: true },
     ),
   ) as { digest: string };
   if (!/^sha256:[a-f0-9]{64}$/u.test(descriptor.digest))
