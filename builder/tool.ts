@@ -37,6 +37,7 @@ type Recipe = Omit<Declaration, "architecture"> & {
   buildPackages?: string[];
   testPackages?: string[];
   build?: Record<Arch, Record<string, string>>;
+  buildInputs?: string[];
   maxMiB: number;
 };
 
@@ -170,6 +171,9 @@ export async function buildTool(id: string, arch: Arch): Promise<string> {
   const metadata = declaration({ ...recipe, architecture: arch, os: "linux" });
   if (!Number.isSafeInteger(recipe.maxMiB) || recipe.maxMiB < 1)
     throw new Error("Set a size limit in MiB");
+  const buildInputs = recipe.buildInputs ?? [];
+  if (buildInputs.some((path) => !/^tools\/[a-z0-9_-]+(?:\/[a-zA-Z0-9_-]+)+$/u.test(path)))
+    throw new Error("Additional build inputs must be relative tool source paths");
   const files = [
     "builder/common.ts",
     "builder/tool-pack-activation.ts",
@@ -181,6 +185,7 @@ export async function buildTool(id: string, arch: Arch): Promise<string> {
     "builder/make-ext4.sh",
     "builder/mount-test.sh",
     relative,
+    ...buildInputs,
   ];
   const inputs = await fingerprint(project, files);
   const destination = join(

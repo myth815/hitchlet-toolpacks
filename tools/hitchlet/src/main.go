@@ -12,7 +12,7 @@ import (
 	"strings"
 )
 
-const version = "0.2.1"
+const version = "0.2.2"
 
 type commandExit int
 
@@ -105,6 +105,10 @@ func commands(out io.Writer) command {
 		children: []command{
 			{name: "init", description: "Mount required tools and start a workload.",
 				arguments: "[--tool <tool[@version]>] -- <command> [args...]", run: startWorkload},
+			{name: "profile", description: "Collect performance counters in the current Lease.",
+				arguments: "[--once | --version]", run: func(args []string) error {
+					return runTool(append([]string{"profile", "--"}, args...))
+				}},
 			{name: "tool", description: "Manage tools in the current lease.", children: []command{
 				toolAction(out, "prepare", "Check the cached tool artifact."),
 				toolAction(out, "mount", "Mount and activate the selected tool."),
@@ -143,7 +147,13 @@ func commands(out io.Writer) command {
 
 func main() {
 	root := commands(os.Stdout)
-	if err := root.dispatch(os.Stdout, root.name, os.Args[1:]); err != nil {
+	var err error
+	if toolName == "profile" {
+		err = runProfile(os.Stdout, os.Args[1:])
+	} else {
+		err = root.dispatch(os.Stdout, root.name, os.Args[1:])
+	}
+	if err != nil {
 		var status commandExit
 		if errors.As(err, &status) {
 			os.Exit(int(status))

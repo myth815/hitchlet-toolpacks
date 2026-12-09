@@ -1,6 +1,6 @@
 {
   "name": "hitchlet",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "description": "Native Hitchlet workload CLI with extensible commands and read-only lease tool activation.",
   "maxMiB": 8,
   "build": {
