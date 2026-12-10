@@ -64,6 +64,8 @@ Tool recipes can declare `activation`. The builder checks the declared targets a
 
 Set `revision` when packaging changes independently of the upstream version. Python revision 1 produces `dist/tools/python/3.14.11-r1` and tags such as `3.14.11-r1-linux-arm64`, while consumers use `python@3.14.11`. The activation validator is generated from the Hitchlet contracts using `node scripts/export-tool-pack-activation.mjs /path/to/hitchlet-toolpacks/builder/tool-pack-activation.ts` in the Hitchlet checkout.
 
+The `profile` pack samples the current Linux workload. Publish `system-profile` separately for the Hitchlet Runtime to sample the registered Linux host or its `dockerd` process through the Engine's local socket.
+
 ## Validation
 
 All eleven packs passed clean-container execution and a second run from their finished read-only ext4 on both ARM64 and x86-64. The x86-64 checks used emulation. pnpm and Chromium passed using Rosetta in a separate Colima profile. On both architectures, npm packed and installed a fixture with network access disabled using a separately mounted Node disk, and Chromium rendered a Chinese sample with Noto Sans CJK.

@@ -148,9 +148,12 @@ func commands(out io.Writer) command {
 func main() {
 	root := commands(os.Stdout)
 	var err error
-	if toolName == "profile" {
+	switch toolName {
+	case "profile":
 		err = runProfile(os.Stdout, os.Args[1:])
-	} else {
+	case "system-profile":
+		err = runSystemProfile(os.Stdout, os.Args[1:])
+	default:
 		err = root.dispatch(os.Stdout, root.name, os.Args[1:])
 	}
 	if err != nil {

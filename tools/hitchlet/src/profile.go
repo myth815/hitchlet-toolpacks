@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"runtime"
 	"syscall"
 	"time"
@@ -58,6 +59,44 @@ func profilePost(ctx context.Context, client *http.Client, input profileReport) 
 	default:
 		return profileInstruction{}, fmt.Errorf("Runtime profile request failed (%d)", response.StatusCode)
 	}
+}
+
+func profileLocationExit(err error) error {
+	if errors.Is(err, errProfileLocation) {
+		return commandExit(78)
+	}
+	return err
+}
+
+func runSystemProfile(out io.Writer, args []string) error {
+	if len(args) == 1 && args[0] == "--version" {
+		_, err := fmt.Fprintln(out, version)
+		return err
+	}
+	if runtime.GOOS != "linux" {
+		return errors.New("profiling requires a Linux workload")
+	}
+	if len(args) != 2 || !filepath.IsAbs(args[1]) {
+		return errors.New("usage: hitchlet-system-profile [--host-once SOCKET | --dockerd-once SOCKET | --version]")
+	}
+	if args[0] == "--host-once" {
+		if _, err := dockerdForSocket("/proc", args[1]); err != nil {
+			return profileLocationExit(err)
+		}
+		sample, err := readHostProfile("/proc", "/sys", time.Now())
+		if err != nil {
+			return err
+		}
+		return json.NewEncoder(out).Encode(sample)
+	}
+	if args[0] == "--dockerd-once" {
+		sample, err := readDockerdProfile("/proc", args[1], time.Now())
+		if err != nil {
+			return profileLocationExit(err)
+		}
+		return json.NewEncoder(out).Encode(sample)
+	}
+	return errors.New("unknown system Profile command")
 }
 
 func runProfile(out io.Writer, args []string) error {

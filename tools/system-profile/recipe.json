@@ -1,0 +1,22 @@
+{
+  "name": "system-profile",
+  "version": "0.2.2",
+  "description": "Hitchlet Runtime counters for a Linux host or its bound dockerd process.",
+  "maxMiB": 8,
+  "buildInputs": ["tools/hitchlet/src"],
+  "build": {
+    "arm64": {
+      "ALPINE": "docker.io/library/alpine@sha256:1829893486be257df5049ab3b7fc95afbd0fc09d89803cbc580bda1ba5386b29"
+    },
+    "amd64": {
+      "ALPINE": "docker.io/library/alpine@sha256:0f49f331d9212aff11b932863be4eb01cdf962969aa86dab7d1ee21ac6f5f52b"
+    }
+  },
+  "activation": {
+    "schemaVersion": 1,
+    "defaultCommand": "hitchlet-system-profile",
+    "commands": {
+      "hitchlet-system-profile": { "path": "bin/hitchlet-system-profile", "probe": ["--version"] }
+    }
+  }
+}
