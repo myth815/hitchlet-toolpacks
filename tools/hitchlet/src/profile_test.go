@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"testing"
@@ -48,5 +49,44 @@ func TestReadProfileReadsOnlyWorkloadCounters(t *testing.T) {
 	}
 	if result.ObservedAtMs != 123456 {
 		t.Fatal(result.ObservedAtMs)
+	}
+}
+
+func TestPendingProfileReportKeepsCaptureTimeOnRetryAndNegotiatesAge(t *testing.T) {
+	at := time.Now()
+	sample := &profileSample{ObservedAtMs: at.Add(-time.Minute).UnixMilli()}
+	first := pendingProfileReport("session", 7, sample, at, at, true)
+	afterRetry := pendingProfileReport("session", 7, sample, at, at.Add(4*time.Second), true)
+	if first.SampleAgeMs == nil || *first.SampleAgeMs != 0 ||
+		afterRetry.SampleAgeMs == nil || *afterRetry.SampleAgeMs != 4000 {
+		t.Fatalf("capture age did not survive retry: first=%+v, retry=%+v", first, afterRetry)
+	}
+	if afterRetry.Sequence != first.Sequence || afterRetry.Sample.ObservedAtMs != sample.ObservedAtMs {
+		t.Fatalf("retry changed the sampled counters or identity: %+v", afterRetry)
+	}
+	legacy := pendingProfileReport("session", 7, sample, at, at.Add(4*time.Second), false)
+	heartbeat := pendingProfileReport("session", 8, nil, at, at.Add(4*time.Second), true)
+	for _, report := range []profileReport{legacy, heartbeat} {
+		body, err := json.Marshal(report)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var fields map[string]json.RawMessage
+		if err := json.Unmarshal(body, &fields); err != nil {
+			t.Fatal(err)
+		}
+		if _, found := fields["sampleAgeMs"]; found {
+			t.Fatalf("unexpected age in %s", body)
+		}
+	}
+}
+
+func TestAdvanceProfileDeadlinePreservesCadence(t *testing.T) {
+	start := time.Unix(0, 0)
+	if got := advanceProfileDeadline(start, start.Add(25*time.Millisecond), time.Second); !got.Equal(start.Add(time.Second)) {
+		t.Fatalf("small processing delay shifted the deadline: %v", got)
+	}
+	if got := advanceProfileDeadline(start, start.Add(3400*time.Millisecond), time.Second); !got.Equal(start.Add(4 * time.Second)) {
+		t.Fatalf("expected missed slots to be skipped: %v", got)
 	}
 }

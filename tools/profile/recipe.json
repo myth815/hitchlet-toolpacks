@@ -1,6 +1,7 @@
 {
   "name": "profile",
   "version": "0.2.2",
+  "revision": 2,
   "description": "Hitchlet performance counters from the Linux lease workload.",
   "maxMiB": 8,
   "buildInputs": ["tools/hitchlet/src"],

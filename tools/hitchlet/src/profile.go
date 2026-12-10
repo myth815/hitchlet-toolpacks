@@ -19,9 +19,10 @@ import (
 var toolName = "hitchlet"
 
 type profileReport struct {
-	Session  string         `json:"session"`
-	Sequence uint64         `json:"sequence"`
-	Sample   *profileSample `json:"sample,omitempty"`
+	Session     string         `json:"session"`
+	Sequence    uint64         `json:"sequence"`
+	Sample      *profileSample `json:"sample,omitempty"`
+	SampleAgeMs *int64         `json:"sampleAgeMs,omitempty"`
 }
 
 type profileInstruction struct {
@@ -89,26 +90,31 @@ func runProfile(out io.Writer, args []string) error {
 	client := &http.Client{Transport: transport, Timeout: 2 * time.Second}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	return collectProfile(ctx, client, session)
+	return collectProfile(ctx, client, session, os.Getenv("HITCHLET_PROFILE_SAMPLE_AGE") == "1")
 }
 
-func collectProfile(ctx context.Context, client *http.Client, session string) error {
+func collectProfile(ctx context.Context, client *http.Client, session string, reportSampleAge bool) error {
 	var sequence uint64
 	var pending *profileSample
-	var lastSample, disconnected time.Time
+	var sampledAt, disconnected time.Time
+	nextSampleAt := time.Now()
+	nextHeartbeatAt := nextSampleAt
 	interval := time.Second
-	tick := time.NewTicker(time.Second)
-	defer tick.Stop()
+	wake := time.NewTimer(time.Hour)
+	defer wake.Stop()
 	for {
 		now := time.Now()
-		if pending == nil && (lastSample.IsZero() || now.Sub(lastSample) >= interval) {
+		if pending == nil && !now.Before(nextSampleAt) {
 			sample, err := readProfile("/proc", "/sys/fs/cgroup", now)
 			if err != nil {
 				return err
 			}
 			pending = &sample
+			sampledAt = now
 		}
-		next, err := profilePost(ctx, client, profileReport{Session: session, Sequence: sequence, Sample: pending})
+		isSample := pending != nil
+		next, err := profilePost(ctx, client, pendingProfileReport(session, sequence, pending, sampledAt, time.Now(), reportSampleAge))
+		finishedAt := time.Now()
 		switch {
 		case ctx.Err() != nil:
 			return nil
@@ -116,21 +122,51 @@ func collectProfile(ctx context.Context, client *http.Client, session string) er
 			return nil
 		case err == nil:
 			disconnected = time.Time{}
-			interval = time.Duration(next.IntervalSeconds) * time.Second
-			if pending != nil {
-				lastSample = time.UnixMilli(pending.ObservedAtMs)
+			nextInterval := time.Duration(next.IntervalSeconds) * time.Second
+			if isSample {
+				if nextInterval != interval {
+					nextSampleAt = sampledAt
+				}
+				nextSampleAt = advanceProfileDeadline(nextSampleAt, finishedAt, nextInterval)
 				sequence++
 				pending = nil
+			} else if nextInterval != interval {
+				nextSampleAt = finishedAt.Add(nextInterval)
 			}
+			interval = nextInterval
 		case disconnected.IsZero():
 			disconnected = now
 		case now.Sub(disconnected) >= 15*time.Second:
 			return err
 		}
+		nextHeartbeatAt = advanceProfileDeadline(nextHeartbeatAt, finishedAt, time.Second)
+		due := nextHeartbeatAt
+		if pending == nil && nextSampleAt.Before(due) {
+			due = nextSampleAt
+		}
+		wake.Reset(time.Until(due))
 		select {
 		case <-ctx.Done():
 			return nil
-		case <-tick.C:
+		case <-wake.C:
 		}
 	}
+}
+
+// advanceProfileDeadline keeps the schedule anchored and skips elapsed slots without a catch-up burst.
+func advanceProfileDeadline(scheduled, now time.Time, interval time.Duration) time.Time {
+	if scheduled.After(now) {
+		return scheduled
+	}
+	return now.Add(interval - now.Sub(scheduled)%interval)
+}
+
+// pendingProfileReport carries the time since capture on every retry when the Runtime supports it.
+func pendingProfileReport(session string, sequence uint64, pending *profileSample, sampledAt, now time.Time, reportSampleAge bool) profileReport {
+	report := profileReport{Session: session, Sequence: sequence, Sample: pending}
+	if pending != nil && reportSampleAge {
+		age := now.Sub(sampledAt).Milliseconds()
+		report.SampleAgeMs = &age
+	}
+	return report
 }
